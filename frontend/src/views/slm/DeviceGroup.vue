@@ -20,31 +20,45 @@
     <!-- 装备群历史统计情况 -->
     <section class="maintenance-statistics-panel">
       <div class="panel-title">
-        装备群历史统计情况
+        <span>装备群历史统计情况</span>
+        <div class="runtime-filter">
+          <span class="runtime-filter-label">运行时间</span>
+          <el-select
+            v-model="selectedPeriodId"
+            class="runtime-select"
+            aria-label="运行时间"
+          >
+            <el-option
+              v-for="period in fleetHistoryPeriods"
+              :key="period.id"
+              :label="period.label"
+              :value="period.id"
+            />
+          </el-select>
+        </div>
       </div>
-      <p v-if="statisticsError" role="alert">{{ statisticsError }}</p>
       <div class="maintenance-statistics-grid">
         <div class="maintenance-stat-card">
           <div class="maintenance-stat-content">
-            <span class="maintenance-stat-label">累计发生故障任务</span>
-            <span class="maintenance-stat-value">
-              {{ maintenanceStats.totalFaults }}<span class="maintenance-stat-unit">次</span>
+            <span class="maintenance-stat-label">设备打印次数</span>
+            <span class="maintenance-stat-value" :class="{ 'is-unrecorded': !historyStats.hasData }">
+              {{ historyStats.printText }}<span v-if="historyStats.hasData" class="maintenance-stat-unit">次</span>
             </span>
           </div>
         </div>
         <div class="maintenance-stat-card">
           <div class="maintenance-stat-content">
-            <span class="maintenance-stat-label">维护记录次数</span>
-            <span class="maintenance-stat-value">
-              {{ maintenanceStats.preventiveRepairs }}<span class="maintenance-stat-unit">次</span>
+            <span class="maintenance-stat-label">故障发生次数</span>
+            <span class="maintenance-stat-value" :class="{ 'is-unrecorded': !historyStats.hasData }">
+              {{ historyStats.faultText }}<span v-if="historyStats.hasData" class="maintenance-stat-unit">次</span>
             </span>
           </div>
         </div>
         <div class="maintenance-stat-card">
           <div class="maintenance-stat-content">
-            <span class="maintenance-stat-label">故障任务率</span>
-            <span class="maintenance-stat-value">
-              {{ maintenanceStats.rateText }}<span class="maintenance-stat-unit">%</span>
+            <span class="maintenance-stat-label">设备故障率</span>
+            <span class="maintenance-stat-value" :class="{ 'is-unrecorded': !historyStats.hasData }">
+              {{ historyStats.rateText }}<span v-if="historyStats.hasData" class="maintenance-stat-unit">%</span>
             </span>
           </div>
         </div>
@@ -210,7 +224,7 @@ import { compareFeaturedDevices } from '../../utils/devicePriority'
 import { useReplayStore, REPLAY_CASES } from '../../stores/replay'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useMaintenanceStatistics } from '../../composables/useMaintenanceStatistics'
+import { DEFAULT_FLEET_PERIOD_ID, fleetHistoryPeriods, getFleetHistoryStatistics } from '../../utils/fleetHistoryStatistics'
 import { ElMessage } from 'element-plus'
 import { useSlmDeviceStore } from '../../stores/slmDevices'
 import { readSlmBenchSettings } from '../../utils/slmBenchSettings'
@@ -450,8 +464,8 @@ const fleetStats = computed(() => ({
   fault: filteredDevices.value.filter((device) => device.online && device.health === 'fault').length
 }))
 
-// 统计使用已登记的任务与维护事件，不用固定示例数字。
-const {statistics:maintenanceStats, error:statisticsError} = useMaintenanceStatistics(() => [])
+const selectedPeriodId = ref(DEFAULT_FLEET_PERIOD_ID)
+const historyStats = computed(() => getFleetHistoryStatistics(selectedPeriodId.value))
 
 const resetForm = (device = null) => {
   editingDeviceId.value = device?.id || ''
@@ -723,10 +737,38 @@ onUnmounted(() => {
 .maintenance-statistics-panel .panel-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 14px;
   font-size: 15px;
   font-weight: 600;
+  color: var(--am-text);
+}
+
+.runtime-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.runtime-filter-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--am-text-2);
+}
+
+.runtime-select {
+  width: 250px;
+}
+
+.runtime-select :deep(.el-select__wrapper) {
+  min-height: 34px;
+  background: var(--am-card-bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--am-accent) 30%, transparent) inset;
+}
+
+.runtime-select :deep(.el-select__selected-item) {
   color: var(--am-text);
 }
 
@@ -766,6 +808,13 @@ onUnmounted(() => {
   font-weight: 700;
   color: var(--am-text);
   font-family: 'Courier New', monospace;
+}
+
+.maintenance-stat-value.is-unrecorded {
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--am-text-3);
 }
 
 .maintenance-stat-unit {
@@ -813,6 +862,16 @@ onUnmounted(() => {
     grid-template-columns: 1fr;
   }
 
+  .runtime-filter {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .runtime-select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
 
   .org-select {
     width: 140px;
