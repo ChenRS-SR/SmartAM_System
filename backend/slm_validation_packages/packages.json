@@ -1,0 +1,11 @@
+{
+  "shared": [
+    "normal-01.zip",
+    "normal-02.zip",
+    "normal-03.zip"
+  ],
+  "datasets": {
+    "high-power": "high-power.zip",
+    "low-power": "low-power.zip"
+  }
+}

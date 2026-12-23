@@ -1,0 +1,71 @@
+{
+  "caseId": "huake-crpbfm130-real",
+  "deviceId": "huake-crpbfm130-real",
+  "task": {
+    "id": "task_20260314_164031",
+    "name": "task_20260314_164031"
+  },
+  "representation": "photo-representative",
+  "segmentation": "manually-traced-photo-footprints",
+  "mapping": "根据打印后参考照片人工描绘的典型零件外轮廓，固定展示；内部细节为近似",
+  "representative": {
+    "image": "/control-regions/huake-crpbfm130-real/section.png",
+    "annotatedImage": "/control-regions/huake-crpbfm130-real/section_regions.svg",
+    "width": 800,
+    "height": 600,
+    "regions": [
+      {
+        "id": "region-1",
+        "number": 1,
+        "name": "区域1",
+        "color": "#ffb0da",
+        "pixels": 72635,
+        "label": [
+          100,
+          161
+        ]
+      },
+      {
+        "id": "region-2",
+        "number": 2,
+        "name": "区域2",
+        "color": "#4150b4",
+        "pixels": 71759,
+        "label": [
+          627,
+          154
+        ]
+      },
+      {
+        "id": "region-3",
+        "number": 3,
+        "name": "区域3",
+        "color": "#4ba795",
+        "pixels": 45334,
+        "label": [
+          172,
+          447
+        ]
+      },
+      {
+        "id": "region-4",
+        "number": 4,
+        "name": "区域4",
+        "color": "#dbad50",
+        "pixels": 67266,
+        "label": [
+          566,
+          461
+        ]
+      }
+    ],
+    "sourceFile": "reference.jpg",
+    "sourcePhoto": "/control-regions/huake-crpbfm130-real/reference.jpg",
+    "sourcePhotoSha256": "8de60df361187ac0405a1501921085437b41f11eb82793fb89d1123a8cbae5fa",
+    "sha256": "0d2500ea404d8bb9a914ba3f2eff58e4dfb80180580c51cc810d95c421ea66c4",
+    "annotatedSha256": "77572bdd8952c1accd8762daf7a2a06096b805fdaaf03d1220edce83eca0de77",
+    "representation": "photo-representative",
+    "mapping": "根据打印后参考照片人工描绘的典型零件外轮廓，固定展示；内部细节为近似"
+  },
+  "layers": {}
+}

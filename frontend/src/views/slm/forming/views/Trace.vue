@@ -40,13 +40,13 @@
     <Region kind="vis" class="r-vis">
       <div class="vis-grid">
         <div class="card c-img">
-          <div class="card-title">监测图像溯源区域划分</div>
+          <div class="card-title">{{ replaySession?.imageDemo ? '铺粉后图像' : '监测图像溯源区域划分' }}<span v-if="replaySession?.imageDemo" class="tm">矫正后</span></div>
           <svg v-if="d.image.url" class="overlay" :viewBox="viewBox" preserveAspectRatio="xMidYMid meet">
             <image :href="imgUrl" x="0" y="0" :width="d.image.width" :height="d.image.height" />
             <polygon v-for="(c, i) in band" :key="'b' + i" :points="c" class="band" />
             <polygon v-for="(c, i) in part" :key="'p' + i" :points="c" class="part" />
           </svg><div v-else class="image-pending">铺粉后图像未接入</div>
-          <div class="img-legend">
+          <div v-if="!replaySession?.imageDemo || part.length || band.length" class="img-legend">
             <span><i class="sw sw-part"></i>零件区</span>
             <span><i class="sw sw-band"></i>边缘邻域</span>
             <span><i class="sw sw-powder"></i>粉床区</span>

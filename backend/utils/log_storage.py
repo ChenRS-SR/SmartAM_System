@@ -119,9 +119,9 @@ def cleanup_log_storage(log_dir: Path | None = None) -> dict:
 class _ManagedStream:
     """把 print/stdout/stderr 写入轮转文件，同时保留控制台输出。"""
 
-    def __init__(self, original_stream, log_path: Path, max_bytes: int, backup_count: int):
+    def __init__(self, original_stream, log_path: Path, max_bytes: int, backup_count: int, handler=None):
         self.original_stream = original_stream
-        self.handler = RotatingFileHandler(
+        self.handler = handler if handler is not None else RotatingFileHandler(
             log_path,
             maxBytes=max_bytes,
             backupCount=backup_count,
@@ -173,7 +173,8 @@ def setup_runtime_logging(project_root: Path | None = None) -> logging.Logger:
     python_log = log_dir / "smartam_runtime.log"
 
     sys.stdout = _ManagedStream(sys.__stdout__, stdout_log, max_bytes, backup_count)
-    sys.stderr = _ManagedStream(sys.__stderr__, stdout_log, max_bytes, backup_count)
+    # A second open handle to the same file blocks rotation on Windows.
+    sys.stderr = _ManagedStream(sys.__stderr__, stdout_log, max_bytes, backup_count, handler=sys.stdout.handler)
 
     level_name = os.getenv("SMARTAM_LOG_LEVEL", DEFAULT_LOG_LEVEL).upper()
     level = getattr(logging, level_name, logging.INFO)

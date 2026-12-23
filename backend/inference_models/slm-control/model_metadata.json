@@ -1,0 +1,62 @@
+{
+  "action": "train",
+  "data": "F:\\SLM_data",
+  "index": "data_indexes",
+  "output": "logits",
+  "protocol": "mixed_known",
+  "encoder_state": "assets\\frozen_imagenet_encoder.pt",
+  "cache_features": true,
+  "checkpoint": null,
+  "split": "test",
+  "device": "cpu",
+  "size": 224,
+  "batch": 4,
+  "epochs": 30,
+  "patience": 8,
+  "lr": 0.001,
+  "seed": 42,
+  "smoke": false,
+  "classes": [
+    "normal",
+    "HEW",
+    "LEL"
+  ],
+  "channels": [
+    "rgb_view1",
+    "rgb_view2",
+    "ir"
+  ],
+  "stage": "post_scan",
+  "architecture": "shared_frozen_resnet18_concat_linear",
+  "pretrained": true,
+  "torch": "2.12.1+cpu",
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "resize": "aspect_preserving_black_pad"
+  },
+  "train_samples": 409,
+  "val_samples": 110,
+  "index_sha256": {
+    "train": "58944f5d8ae929740f5de13e6fb84c07bf1f47005451452801d708940286d3ea",
+    "val": "fb42d3470b890b2fb957348bcf7d032e935498c0d9607dedceae03f57de9b1b1"
+  },
+  "encoder_state_sha256": "f8ffc3984c99d2b74a66ba98bc966c11be2153e31a97c8f03acf168b7e113c41",
+  "input_shape": [
+    "batch",
+    3,
+    3,
+    224,
+    224
+  ],
+  "smoke_only_not_for_control": false,
+  "sha256": "5be34df64f7700be06b87fe17bd681fa53af0765c87b4674cc27869f2b0f6301"
+}

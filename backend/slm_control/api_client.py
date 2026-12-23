@@ -11,6 +11,7 @@ COMM_DIR/parts.json 样例零件列表，保证无试验台时页面仍可演示
 """
 
 import json
+import math
 import logging
 from typing import Optional, List, Dict, Any
 
@@ -34,6 +35,7 @@ class SLMApiClient:
         self._parts_cache: Optional[List[Dict[str, Any]]] = None
         self._selected_part: Optional[Dict[str, Any]] = None
         self.offline = False
+        self.powder_amount: Optional[float] = None
         self.parts_fallback = False  # 是否因试验台离线而使用了样例零件
 
     # ---- 零件列表 ----
@@ -51,6 +53,7 @@ class SLMApiClient:
 
     def _fetch_parts(self) -> List[Dict[str, Any]]:
         url = f"{self._base_url}/api/slc/parts"
+        self.powder_amount = None
         try:
             data = self._get(url)
         except ApiError as e:
@@ -61,6 +64,9 @@ class SLMApiClient:
         code = data.get("code", -1)
         if code == 0:
             parts = data.get("parts", [])
+            value = data.get("powder_amount")
+            if type(value) in (int, float) and math.isfinite(value) and value >= 0:
+                self.powder_amount = float(value)
             logger.info(f"获取零件列表成功: {len(parts)} 个零件")
             return parts
         logger.warning(f"零件列表 API 返回异常: code={code}")

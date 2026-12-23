@@ -5,6 +5,7 @@ import ElementPlus from 'element-plus'
 import * as icons from '@element-plus/icons-vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import AppSidebar from '../../components/AppSidebar.vue'
+import { useSlmDeviceStore } from '../../stores/slmDevices'
 
 // 使用真实路由验证设备上下文与功能入口，不启动采集或向设备下发指令。
 async function setup(path, collapsed = false) {
@@ -22,11 +23,12 @@ async function setup(path, collapsed = false) {
   })
   await router.push(path)
   await router.isReady()
+  const pinia = createPinia()
   const wrapper = mount(AppSidebar, {
     props: { collapsed },
-    global: { plugins: [createPinia(), router, ElementPlus], components: icons }
+    global: { plugins: [pinia, router, ElementPlus], components: icons }
   })
-  return { wrapper, router }
+  return { wrapper, router, deviceStore: useSlmDeviceStore(pinia) }
 }
 
 beforeEach(() => localStorage.clear())
@@ -55,6 +57,25 @@ describe('工业工作区导航', () => {
     expect(wrapper.get('[aria-label="故障诊断"]').attributes('href')).toBe('/slm/device/machine-03?tab=trace')
     expect(wrapper.get('[aria-label="切换设备类型"]').exists()).toBe(true)
     expect(wrapper.get('[role="status"]').attributes('aria-label')).toContain('未连接')
+    wrapper.unmount()
+  })
+
+  it('总览尚未选择设备时先选择设备，再直达点击的功能', async () => {
+    const { wrapper, router, deviceStore } = await setup('/slm/dashboard')
+    deviceStore.devices = [{ id: 'machine-01', name: '测试设备一' }, { id: 'machine-02', name: '测试设备二' }]
+    await wrapper.get('[aria-label="闭环调控"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/slm/dashboard')
+    const choice = document.body.querySelector('.device-picker-option[aria-label="进入测试设备二"]')
+    expect(choice).not.toBeNull()
+    choice.click()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/slm/device/machine-02?tab=control')
+    expect(localStorage.getItem('slmSelectedDeviceId')).toBe('machine-02')
+    expect(wrapper.get('[aria-current="page"]').attributes('aria-label')).toBe('闭环调控')
+    await wrapper.get('[aria-label="状态监测"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/slm/device/machine-02?tab=status')
     wrapper.unmount()
   })
 

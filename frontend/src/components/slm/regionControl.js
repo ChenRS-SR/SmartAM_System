@@ -6,6 +6,7 @@ const cases = Object.fromEntries(Object.values(packages).map(item => [item.caseI
 export function regionSlice(frame) {
   const data = cases[frame?.caseId]
   if (!data) return null
+  if (data.representation === 'photo-representative' && frame.access?.task?.id !== data.task?.id) return null
   // 用户确认典型截面可跨层持续展示；不复制数百份相同图片和区域元数据。
   return data.representative ? { ...data.representative, layer: frame.layer } : data.layers[String(frame.layer)] || null
 }

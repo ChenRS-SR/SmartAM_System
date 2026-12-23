@@ -26,7 +26,7 @@ POLL_INTERVAL = 0.5  # 桌面端轮询 read.json 的间隔（Web 端按 ~1s 轮�
 
 # ============ HTTP API 配置 ============
 
-API_BASE_URL = os.environ.get("SLM_API_BASE_URL", "http://100.84.216.36:18081")
+API_BASE_URL = os.environ.get("SLM_API_BASE_URL", "http://211.67.17.242:18081")
 API_TIMEOUT_MS = int(os.environ.get("SLM_API_TIMEOUT_MS", "5000"))
 
 # ============ 参数安全范围 ============

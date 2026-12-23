@@ -20,7 +20,7 @@
     <Region kind="vis" class="r-vis">
       <div class="grid">
         <div class="card c-img">
-          <div class="card-title">铺粉后图像<span class="tm">{{ d.image.box ? '虚线框为成形区' : '' }}</span></div>
+          <div class="card-title">铺粉后图像<span class="tm">{{ replaySession?.imageDemo ? '矫正后' : d.image.box ? '虚线框为成形区' : '' }}</span></div>
           <svg v-if="d.image.url" class="img" :viewBox="`0 0 ${d.image.w} ${d.image.h}`" preserveAspectRatio="xMidYMid meet">
             <image :href="imgUrl" x="0" y="0" :width="d.image.w" :height="d.image.h" />
             <!-- 以屏幕像素固定线宽，深浅双描边兼顾亮粉床与暗部，不随原图尺寸变粗。 -->

@@ -20,10 +20,12 @@ from .config import SAFE_RANGES, ENERGY_DENSITY_WINDOW, AUTO_ADJUSTABLE_PARAMS, 
 from .file_interface import read_event, read_feedback, write_feedback, write_request
 from .models import DetectionFeedback, CompensationParams
 from .api_client import get_api_client
+from .manual import router as manual_router
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/slm/control", tags=["SLM闭环调控"])
+router.include_router(manual_router)
 
 
 class PartSelectRequest(BaseModel):

@@ -31,6 +31,7 @@
     </div>
 
     <Region kind="vis" class="r-vis">
+      <p v-if="replaySession?.imageDemoError" class="image-demo-error" role="status">{{ replaySession.imageDemoError }}</p>
       <div class="grid" :class="{ 'grid--filtered': filtered }" :style="{ '--access-columns': topColumns, '--access-columns-narrow': Math.min(2, topColumns) }">
         <div class="card c-state">
           <div class="card-title">设备状态<span class="tm">{{ d.device.name }}</span></div>
@@ -45,9 +46,10 @@
           <div class="alarm" v-if="d.alarms.length"><span class="al-tag">最近报警</span>{{ d.alarms[0].time.slice(5, 16) }}　{{ d.alarms[0].text }}</div>
           
         </div>
+      <CaptureToolbar v-if="replaySession?.canLiveCapture || replaySession?.imageDemo" :session="replaySession" v-model:image-view="imageView" />
         <div v-for="channel in activeImageChannels" :key="channel.key" class="card c-img" :data-channel="channel.key">
-          <div class="card-title">{{ channel.name }}<span class="tm"><template v-if="d.images[channel.key].layer">第 {{ d.images[channel.key].layer }} 层 · </template>{{ d.images[channel.key].time }}</span></div>
-          <img v-if="d.images[channel.key].url" :src="img(channel.key)" :alt="channel.name" class="img" /><div v-else class="image-pending">数据暂未接入</div>
+          <div class="card-title">{{ imageName(channel) }}<span class="tm"><template v-if="d.images[channel.key].layer != null">第 {{ d.images[channel.key].layer }} 层 · </template>{{ d.images[channel.key].time }}<template v-if="Number.isFinite(d.images[channel.key].triggerDeltaMs)"> · {{ d.images[channel.key].triggerDeltaMs > 0 ? '+' : '' }}{{ Math.round(d.images[channel.key].triggerDeltaMs) }} ms</template></span></div>
+          <img v-if="img(channel.key)" :src="img(channel.key)" :alt="channel.name" class="img" /><div v-else class="image-pending">数据暂未接入</div>
         </div>
         <div v-if="visible('刮刀扭矩') || visible('加工平台扭矩')" class="card c-torque">
           <div class="card-title">{{ torqueTitle }}{{ replaySession?.source !== 'device-record' ? ' · 连续采样' : '' }}</div>
@@ -79,7 +81,8 @@
 </template>
 
 <script setup>
-import { monitoringAccess, monitoringImages } from '../../workspace/accessPresentation'
+import { monitoringAccess, monitoringSlots } from '../../workspace/accessPresentation'
+import CaptureToolbar from '../../workspace/CaptureToolbar.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Region from '../components/Region.vue'
 import EChart from '../components/EChart.vue'
@@ -96,13 +99,14 @@ const { call } = useCall()
 const d = ref(null)
 const channelStore = useAccessChannels()
 const channelKey = computed(() => replaySession ? `replay:${replaySession.caseId}` : state.device)
-const visible = name => d.value?.channels.some(c => c.name === name) && channelStore.isVisible(channelKey.value, name)
+const visible = name => d.value?.channels.some(c => c.name === name) &&
+  (replaySession?.imageDemo || replaySession?.captureSource === 'live' ? channelStore.forDevice(channelKey.value)[name] ?? true : channelStore.isVisible(channelKey.value, name))
 const setChannels = (names, shown) => channelStore.setVisible(channelKey.value, names, shown)
 const filtered = true
 // 取消勾选时移除整张卡片，已勾选但未接入的通道保留缺省占位。
-const activeImageChannels = computed(() => monitoringImages.filter(channel => visible(channel.name)))
+const activeImageChannels = computed(() => monitoringSlots(d.value).filter(channel => visible(channel.name)))
 const channelGroups = computed(() => [
-  { title: '可见光', channels: d.value.channels.filter(c => ['before', 'after'].includes(c.imageKey)) },
+  { title: '可见光', channels: d.value.channels.filter(c => ['before', 'after', 'ch2_before', 'ch2_after'].includes(c.imageKey)) },
   { title: '红外', channels: d.value.channels.filter(c => ['ir_before', 'ir_after'].includes(c.imageKey)) },
   { title: '扭矩通道', channels: d.value.channels.filter(c => !c.imageKey) },
 ])
@@ -113,8 +117,14 @@ if (replaySession) watch(() => replaySession.snapshot?.access, value => { d.valu
 const layers = ref([])
 const acq = ref({ running: false })
 const devs = computed(() => replaySession ? (d.value ? [d.value.device] : []) : devicesFor('access'))
-const modeLabel = computed(() => { if (replaySession) return replaySession.source === 'device-record' ? '设备档案' : '在线接入'; const m = (state.status && state.status.modeLabel) || '在线'; return m === '在线' ? '在线接入' : m })
-const img = (k) => mediaUrl(d.value.images[k].url, 1200)
+const modeLabel = computed(() => { if (replaySession?.captureSource === 'live') return '现场实时采集'; if (replaySession?.imageDemo) return '历史图像回放'; if (replaySession) return replaySession.source === 'device-record' ? '设备档案' : '在线接入'; const m = (state.status && state.status.modeLabel) || '在线'; return m === '在线' ? '在线接入' : m })
+const imageView = ref('corrected')
+const img = k => {
+  const image = d.value?.images[k]
+  return mediaUrl((replaySession?.imageDemo || replaySession?.captureSource === 'live') && imageView.value === 'raw' ? image?.rawUrl : image?.url, 1200)
+}
+const imageName = channel => (replaySession?.imageDemo || replaySession?.captureSource === 'live') && ['before', 'after'].includes(channel.key)
+  ? channel.name + '（CH1）' : channel.name
 let poll = null
 
 async function load(layer) {
@@ -237,4 +247,8 @@ const torqueOption = computed(() => {
 .ok { color: var(--ok); }
 .bad { color: var(--danger-ink); }
 .pending { color: var(--text-2); }
+</style>
+
+<style scoped>
+.image-demo-error { color:var(--am-danger); }
 </style>

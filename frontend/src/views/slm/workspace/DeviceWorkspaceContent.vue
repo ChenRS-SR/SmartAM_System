@@ -20,7 +20,7 @@
       <div class="status-details">
         <section class="replay-card">
           <h2>故障诊断</h2>
-          <template v-if="frame?.trace"><p>{{ frame.trace.recordDiagnosis ? '设备档案：' : `第 ${frame.trace.layer} 层：` }}{{ diagnosis.conclusion }}</p><p>{{ diagnosisAdvice.join('；') || '暂无处置建议' }}</p></template>
+          <template v-if="frame?.trace && (frame.trace.available !== false || frame.trace.recordDiagnosis)"><p>{{ frame.trace.recordDiagnosis ? '设备档案：' : `第 ${frame.trace.layer} 层：` }}{{ diagnosis.conclusion }}</p><p>{{ diagnosisAdvice.join('；') || '暂无处置建议' }}</p></template>
           <p v-else>当前时刻尚无可用溯源结果。</p>
           </section>
         <section class="replay-card">
@@ -32,8 +32,8 @@
       <!-- 每台设备均提供维护面板，详情按当前设备与所属单位展示。 -->
       <MaintenanceDecisionPanel :device-id="deviceId" :device-name="device.name" :organization-label="device.owner === '华科' ? '华科' : '7103（铂力特）'" />
     </template>
-    <template v-else-if="frame && tab === 'control'">
-      <RegionControlPanel :frame="frame" :slice="currentSlice" :blocked="!!replay.error" />
+    <template v-else-if="tab === 'control'">
+      <RegionControlPanel :frame="frame || { caseId: deviceId, layer: null }" :slice="frame ? currentSlice : null" :blocked="!!replay.error" :history="controlHistory" />
     </template>
     <template v-else-if="frame">
       <div v-if="frame" class="analysis-time">
@@ -55,6 +55,7 @@ import Access from '../forming/views/Access.vue'
 import Recognition from '../forming/views/Recognition.vue'
 import Trace from '../forming/views/Trace.vue'
 import { createRecordSession } from './recordSession'
+import { useControlHistory } from './controlHistory'
 import RegionControlPanel from '../../../components/slm/RegionControlPanel.vue'
 import { regionSlice } from '../../../components/slm/regionControl'
 import MaintenanceDecisionPanel from '../../../components/common/MaintenanceDecisionPanel.vue'
@@ -63,6 +64,7 @@ import './workspace.css'
 const props = defineProps({ deviceId: { type: String, required: true } })
 const caseConfig = replayCaseForDevice(props.deviceId)
 const replay = caseConfig ? useReplayStore(caseConfig.id) : createRecordSession(props.deviceId)
+const controlHistory = useControlHistory(replay, props.deviceId)
 const device = computed(() => caseConfig || replay.device || { name: props.deviceId, owner: '' })
 onUnmounted(() => { if (!caseConfig) replay.dispose() })
 const devices = useSlmDeviceStore()

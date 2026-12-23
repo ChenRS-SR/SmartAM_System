@@ -75,6 +75,11 @@ async def lifespan(app: FastAPI):
     yield
     
     # 关闭时清理
+    from live_capture import live
+    try:
+        live.disconnect()
+    except RuntimeError as exc:
+        print(f"[Main] 现场采集关闭异常: {exc}")
     from core.device_manager import get_device_manager
     device_manager = get_device_manager()
     if device_manager.current_type.value != "none":

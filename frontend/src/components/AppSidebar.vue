@@ -21,21 +21,49 @@
       </div>
     </div>
 
-    <!-- 所有功能均为直达链接；收起时使用短名称，保留完整入口与文字提示。 -->
+    <!-- 已选设备的功能支持直达；首次进入设备功能需选择设备。 -->
     <nav class="nav-menu" aria-label="主导航">
         <el-tooltip v-for="item in navItems" :key="item.key" :content="item.name" placement="right" :disabled="!collapsed">
-          <router-link
-            :to="item.path"
+          <a
+            :href="router.resolve(item.path).href"
             class="nav-item"
             :class="{ active: isActive(item) }"
             :aria-label="item.name"
             :aria-current="isActive(item) ? 'page' : undefined"
-            @click="$emit('navigate')"
+            @click="handleNavigation($event, item)"
           >
             <span>{{ collapsed ? item.shortName : item.name }}</span>
-          </router-link>
+          </a>
         </el-tooltip>
     </nav>
+
+    <el-dialog
+      v-model="devicePickerVisible"
+      :title="pickerItem ? `选择设备 · ${pickerItem.name}` : '选择设备'"
+      width="min(480px, calc(100vw - 32px))"
+      append-to-body
+    >
+      <div v-if="slmDevices.loading" class="device-picker-hint">正在加载设备...</div>
+      <div v-else-if="slmDevices.lastLoadError && !slmDevices.devices.length" class="device-picker-hint">
+        设备列表加载失败，请返回设备总览并重试。
+      </div>
+      <div v-else-if="!slmDevices.devices.length" class="device-picker-hint">
+        当前没有可选设备，请先在设备总览导入设备。
+      </div>
+      <div v-else class="device-picker-list">
+        <button
+          v-for="device in slmDevices.devices"
+          :key="device.id"
+          type="button"
+          class="device-picker-option"
+          :aria-label="`进入${device.name}`"
+          @click="openPickedDevice(device.id)"
+        >
+          <strong>{{ device.name }}</strong>
+          <span>{{ [device.owner, device.replayCase ? '历史回放' : '设备档案', device.serial].filter(Boolean).join(' · ') }}</span>
+        </button>
+      </div>
+    </el-dialog>
 
     <div class="sidebar-footer">
       <el-tooltip content="系统设置" placement="right" :disabled="!collapsed">
@@ -64,7 +92,7 @@
 
 <script setup>
 import { slmTabs, slmTab } from '../utils/slmNavigation'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSlmDeviceStore } from '../stores/slmDevices'
 import { useSlsDeviceStore } from '../stores/slsDevices'
@@ -73,7 +101,7 @@ const props = defineProps({
   collapsed: { type: Boolean, default: false },
   connected: { type: Boolean, default: false }
 })
-defineEmits(['navigate'])
+const emit = defineEmits(['navigate'])
 const route = useRoute()
 const router = useRouter()
 const slmDevices = useSlmDeviceStore()
@@ -96,8 +124,8 @@ const contextName = computed(() => {
 const settingsPath = computed(() => `/${deviceType.value}/settings`)
 const settingsLink = computed(() => deviceType.value === 'slm' && selectedId.value
   ? { path: settingsPath.value, query: { device: selectedId.value } } : settingsPath.value)
-const devicePath = (tab) => {
-  const suffix = selectedId.value ? `/${encodeURIComponent(selectedId.value)}` : ''
+const devicePath = (tab, id = selectedId.value) => {
+  const suffix = id ? `/${encodeURIComponent(id)}` : ''
   return `/${deviceType.value}/device${suffix}?tab=${tab}`
 }
 // 导航采用单层平铺结构，收起后以短名称显示，避免引入额外分类层级。
@@ -114,6 +142,40 @@ const isActive = (item) => {
   if (item.tab) return isDevicePage.value && slmTab(route.query.tab).key === item.tab
   if (item.key === 'device') return isDevicePage.value
   return route.path === item.path
+}
+const devicePickerVisible = ref(false)
+const pickerItem = ref(null)
+
+// 设备功能页必需有实际设备编号；在总览首次点击时先选择设备。
+// 已选设备仍使用原有直达链接，避免路由用空编号重定向回总览。
+const handleNavigation = async (event, item) => {
+  const missingDevice = !selectedId.value ||
+    (slmDevices.devices.length > 0 && !slmDevices.getDeviceById(selectedId.value))
+  if (deviceType.value === 'slm' && item.tab && !isDevicePage.value && missingDevice) {
+    event.preventDefault()
+    pickerItem.value = item
+    devicePickerVisible.value = true
+    if (!slmDevices.devices.length && !slmDevices.loading) {
+      try {
+        await slmDevices.loadDevicesFromBackend()
+      } catch {
+        // Store records the error for display in the picker.
+      }
+    }
+    return
+  }
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+  event.preventDefault()
+  emit('navigate')
+  return router.push(deviceType.value === 'slm' && item.tab ? devicePath(item.tab) : item.path)
+}
+const openPickedDevice = (id) => {
+  if (!pickerItem.value || !slmDevices.getDeviceById(id)) return
+  const destination = devicePath(pickerItem.value.tab, id)
+  localStorage.setItem('slmSelectedDeviceId', id)
+  devicePickerVisible.value = false
+  emit('navigate')
+  return router.push(destination)
 }
 const connectionText = computed(() => `WebSocket 数据通道${props.connected ? '已连接' : '未连接'}；不代表设备运行状态`)
 const switchWorkspace = () => {
@@ -164,6 +226,10 @@ const switchWorkspace = () => {
 .nav-item.active { background: var(--am-nav-bg-active); color: #fff; font-weight: 600; }
 .nav-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--sidebar-marker); }
 .nav-item:focus-visible, .workspace-switch:focus-visible { outline: 2px solid #a8c9e8; outline-offset: -2px; }
+.device-picker-list { display: grid; gap: 8px; max-height: 55vh; overflow-y: auto; }
+.device-picker-option { display: flex; flex-direction: column; gap: 4px; text-align: left; width: 100%; padding: 12px 14px; border: 1px solid var(--el-border-color); border-radius: 4px; background: var(--el-bg-color); color: var(--el-text-color-primary); font: inherit; cursor: pointer; }
+.device-picker-option:hover, .device-picker-option:focus-visible { border-color: var(--el-color-primary); background: var(--el-fill-color-light); }
+.device-picker-option span, .device-picker-hint { color: var(--el-text-color-secondary); font-size: 13px; }
 .sidebar-footer { padding: 4px 0; border-top: 1px solid var(--am-nav-line); }
 .connection-status { display: flex; align-items: center; gap: 8px; padding: 12px 24px; font-size: 11px; color: var(--am-nav-text-2); }
 .connection-value { margin-left: auto; }

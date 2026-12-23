@@ -8,8 +8,12 @@ from fastapi import APIRouter, HTTPException
 from task4.service import ROOT, asset, devices
 from replay.service import case_for_device
 from core.slm_device_data import get_slm_device_data_store
+from image_demo import router as image_demo_router
+from live_capture import router as live_capture_router
 
 router = APIRouter(prefix='/slm/workspace', tags=['设备工作区'])
+router.include_router(image_demo_router)
+router.include_router(live_capture_router)
 
 
 def number(value):

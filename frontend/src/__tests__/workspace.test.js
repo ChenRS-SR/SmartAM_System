@@ -51,16 +51,16 @@ describe('统一工作区状态',()=>{
    w.unmount()
   }
  })
- it('没有区域时四种策略全部保留且不可提交',async()=>{
+ it('没有区域时手动调控仍显示，未获上位机参数和动作协议时不能提交',async()=>{
   const fetch=vi.fn().mockResolvedValue({ok:true,json:async()=>({defaults:{}})})
   vi.stubGlobal('fetch',fetch)
   const w=mount(RegionControlPanel,{props:{frame:{caseId:'slm-b5',layer:8}},global:{stubs:{ElButton:{template:'<button :disabled="$attrs.disabled"><slot /></button>'}}}})
   await flushPromises()
-  expect(w.find('[aria-label="层间调控策略1"]').exists()).toBe(true)
-  expect(w.findAll('.strategy-panel')).toHaveLength(3)
-  expect(w.findAll('.strategy-panel button').every(b=>b.element.disabled)).toBe(true)
-  expect(w.get('[aria-label="区域自适应调整"]').element.disabled).toBe(true)
-  expect(fetch.mock.calls.every(([url])=>url==='/api/slm/control/config')).toBe(true)
+  expect(w.find('[aria-label="手动调控"]').exists()).toBe(true)
+  expect(w.findAll('.action-button')).toHaveLength(3)
+  expect(w.findAll('.action-button').every(b=>b.element.disabled)).toBe(true)
+  expect(w.get('button[type="submit"]').element.disabled).toBe(true)
+  expect(fetch.mock.calls.every(([url])=>url==='/api/slm/control/config' || url.startsWith('/api/slm/control/manual/config?'))).toBe(true)
   w.unmount()
  })
  it('参数演示重载只有一个计时器，离开后停止刷新',async()=>{
