@@ -20,21 +20,50 @@
       </p>
     </section>
     <ControlRecordDetails v-if="history" :history="history" />
+    <template v-if="!strategyPanel">
     <p v-if="error" class="config-error" role="alert">{{ error }} <button :disabled="submitting || refreshing" @click="config ? refreshPlans() : loadConfig()">重试</button></p>
     <ManualControlPanel
       :key="deviceId"
       :device-id="deviceId"
-      :replay="isReplay"
+      :replay="isReplay || deviceId !== 'huake-crpbfm130-real'"
       :validation-only="!!history?.validationActive"
-      :simulation-enabled="!history?.validationActive && isReplay && !!activePlan && !submitting && !refreshing && !error && !blocked"
+      :simulation-enabled="!history?.validationActive && !!activePlan && !submitting && !refreshing && !error && !blocked"
       :pending-strategy="pendingStrategy"
       @simulate="submitStrategy"
       @control-event="onControlEvent"
     />
+    </template>
+    <template v-else>
+    <section class="region-panel" aria-label="层间调控策略1">
+      <header><h2>层间调控策略1</h2><RegionBadge v-if="selectedRegion" :name="selectedRegion?.name" :color="selectedRegion?.color" /></header>
+      <p v-if="error" class="config-error" role="alert">{{ error }} <button :disabled="submitting || refreshing" @click="config ? refreshPlans() : loadConfig()">重试</button></p>
+      <div v-else-if="activePlan" class="region-parameters">
+        <section aria-label="当前工艺参数"><h3>当前工艺参数</h3>
+          <label v-for="key in paramKeys" :key="key">{{ paramDefs[key].label }} / {{ paramDefs[key].unit }}<input :value="activePlan.baseline[key]" readonly :aria-label="`当前${paramDefs[key].label}`" /></label>
+        </section>
+        <section class="adaptive-form" :class="{replaced:activePlan.strategy !== 'adjust'}" aria-label="自适应调整"><div class="adaptive-heading"><h3>自适应调整</h3><input :checked="activePlan.automatic" :disabled="submitting || refreshing || blocked" @change="submitStrategy('adjust', $event.target.checked)" type="checkbox" role="switch" aria-label="区域自适应调整" /></div>
+          <template v-if="activePlan.strategy === 'adjust'">
+          <label v-for="key in paramKeys" :key="key" :class="{changed:activePlan.parameters[key] !== activePlan.baseline[key]}">{{ paramDefs[key].label }} / {{ paramDefs[key].unit }}<input :value="activePlan.parameters[key]" readonly :aria-label="`自适应${paramDefs[key].label}`" /></label>
+          </template>
+          <div v-else class="strategy-replacement"><strong>层间调控策略{{ controlStrategies[activePlan.strategy].number }} · {{ controlStrategies[activePlan.strategy].name }}</strong><span>当前区域已切换策略，自适应参数调整已停用</span></div>
+        </section>
+        <p class="plan-status" aria-live="polite">{{ selectedRegion?.name }} · {{ activePlan.status }} · 第 {{ frame.layer ?? '—' }} 层</p>
+      </div>
+      <div v-else class="region-parameters unavailable-parameters">
+        <section><h3>当前工艺参数</h3><label v-for="key in paramKeys" :key="key">{{ paramDefs[key].label }} / {{ paramDefs[key].unit }}<input disabled value="—" /></label></section>
+        <section><div class="adaptive-heading"><h3>自适应调整</h3><input type="checkbox" role="switch" aria-label="区域自适应调整" disabled /></div><label v-for="key in paramKeys" :key="key">{{ paramDefs[key].label }} / {{ paramDefs[key].unit }}<input disabled value="—" /></label></section>
+        <p class="note" role="status">{{ blocked ? '设备数据读取失败，调控已禁用' : !slice ? '未登记切片区域' : '正在读取工艺基准…' }}</p>
+      </div>
+    </section>
+    <LayerStrategyPlaceholders :enabled="!!activePlan && !submitting && !refreshing && !error && !blocked" :active-strategy="activePlan?.strategy" :pending-strategy="pendingRegion === '*' || pendingRegion === selectedId ? pendingStrategy : ''" @strategy="submitStrategy" />
+    </template>
   </div>
 </template>
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { controlParameterKeys as paramKeys, controlParameterDefs as paramDefs } from './controlParameters'
+import RegionBadge from './RegionBadge.vue'
+import LayerStrategyPlaceholders from './LayerStrategyPlaceholders.vue'
 import { REPLAY_CASES } from '../../stores/replay'
 import { task4Api } from '../../utils/task4Api'
 import { readCurrentTask4, downloadTask4 } from '../../utils/exportTask4'
@@ -57,7 +86,7 @@ const plans = ref([])
 const planFor = id => plans.value.find(plan => plan.regionId === id)
 const submitting = ref(false)
 const refreshing = ref(false)
-const pendingStrategy = ref('')
+const pendingRegion = ref(''), pendingStrategy = ref('')
 let disposed = false
 const exporting = ref(false)
 const configController = new AbortController()
@@ -74,6 +103,7 @@ async function exportCurrent() {
 }
 let previewController, actionController
 const deviceId = computed(() => REPLAY_CASES.find(c => c.id === props.frame.caseId)?.deviceId || props.frame.caseId)
+const strategyPanel = computed(() => !['huake-crpbfm130-real', 'huake-slm-04'].includes(deviceId.value) && (isReplay.value || !!props.slice))
 function selection() {
   const baseline = config.value.defaults
   const request = { deviceId: deviceId.value,
@@ -105,13 +135,14 @@ async function refreshPlans() {
 watch([() => props.frame.caseId, () => props.frame.layer, () => props.frame.recognition?.layer,
   () => props.frame.processing?.real, () => props.slice?.regions.map(r => r.id).join('|'), () => props.blocked, config], refreshPlans, { immediate:true })
 async function submitStrategy(strategy, automatic = true) {
-  if (!isReplay.value || submitting.value || refreshing.value || !activePlan.value || !config.value || !props.slice || props.blocked) return
+  if (props.history?.validationActive || submitting.value || refreshing.value || !activePlan.value || !config.value || !props.slice || props.blocked) return
   submitting.value = true
   error.value = ''
   previewController?.abort()
   const wholeLayer = controlStrategies[strategy].scope === 'layer'
   const request = {...selection(), strategy, automatic, regionIds:wholeLayer ? props.slice.regions.map(r => r.id) : [selectedId.value], operation:'save',
     requestId:`ui-${Date.now()}-${Math.random().toString(36).slice(2)}`}
+  pendingRegion.value = wholeLayer ? '*' : selectedId.value
   pendingStrategy.value = strategy
   // 当前只提示提交过程；成功/失败结论留给后续真实执行器回执。
   ElMessage.info({message:`${wholeLayer ? '整层' : selectedRegion.value.name} · ${controlStrategies[strategy].name}应用中`, duration:2000})
@@ -123,7 +154,7 @@ async function submitStrategy(strategy, automatic = true) {
   } catch (e) { if (e.name !== 'AbortError') error.value = e.message }
   finally {
     submitting.value = false
-    pendingStrategy.value = ''
+    pendingRegion.value = ''; pendingStrategy.value = ''
   }
   // 从持久化状态重读全部区域，旧的预览请求不得把已切换策略覆盖回策略1。
   if (!error.value && !disposed) await refreshPlans()
@@ -150,7 +181,7 @@ header span, header label { font-size: 13px; color: var(--am-text-2); }
 header label { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 /* 左图右选区，限制总览高度，完整保留切片及引线。 */
 .region-overview { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); align-items: center; gap: 16px; padding: 14px; min-width: 0; }
-.slice-illustration { display: block; width: 100%; height: clamp(240px, 28vw, 340px); object-fit: contain; object-position: center; margin: 0 auto; box-sizing: border-box; border: 1px solid var(--am-card-border); background: white; }
+.slice-illustration { display: block; width: 100%; height: clamp(240px, 28vw, 340px); object-fit: contain; object-position: center; margin: 0 auto; box-sizing: border-box; background: transparent; }
 .region-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-content: center; gap: 10px; min-width: 0; }
 .region-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; padding: 12px; overflow-wrap: anywhere; margin-bottom: 0; text-align: left; border: 1px solid var(--am-card-border); border-radius: 3px; background: var(--am-card-bg); color: var(--am-text); cursor: pointer; }
 .region-list button.selected { border-color: var(--am-accent); background: var(--am-card-bg-2); }
@@ -167,4 +198,19 @@ header label { margin-left: auto; display: flex; gap: 8px; align-items: center; 
   .slice-illustration { height: auto; max-height: 320px; }
 }
 @media(max-width:420px) { .region-list { grid-template-columns: minmax(0,1fr); } }
+.region-parameters { padding: 18px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 24px; }
+.region-parameters section { border: 1px solid var(--am-card-border); padding: 18px; min-width: 0; }
+.adaptive-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.adaptive-form { border-top: 3px solid var(--am-accent) !important; background: var(--am-card-bg-2); }
+.adaptive-form.replaced { border-top-color:var(--am-card-border) !important; }
+.strategy-replacement { min-height:150px; display:flex; flex-direction:column; justify-content:center; gap:12px; font-size:14px; }
+.strategy-replacement span { color:var(--am-text-2); }
+.adaptive-heading input { accent-color: var(--am-accent); }
+.region-parameters label { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font-size: 13px; color: var(--am-text-2); }
+.region-parameters input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; border: 1px solid var(--am-card-border); background: var(--am-card-bg-2); padding: 9px; color: var(--am-text); font: inherit; }
+.region-parameters .changed input { color: var(--am-accent); font-weight: 700; border-color: var(--am-accent); }
+.note { font-size: 12px; line-height: 1.8; color: var(--am-text-2); margin: 8px 0; }
+.region-parameters > p { grid-column: 1 / -1; margin: 0; }
+.plan-status { color: var(--am-accent); font-size: 14px; }
+@media(max-width:600px) { .region-parameters { grid-template-columns: minmax(0,1fr); } }
 </style>

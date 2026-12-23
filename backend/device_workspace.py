@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from task4.service import ROOT, asset, devices
 from replay.service import case_for_device
 from core.slm_device_data import get_slm_device_data_store
-from image_demo import router as image_demo_router
+from image_demo import DEMO_DEVICE, router as image_demo_router
 from live_capture import router as live_capture_router
 
 router = APIRouter(prefix='/slm/workspace', tags=['设备工作区'])
@@ -132,4 +132,6 @@ def record_workspace(device_id):
 
 @router.get('/devices/{device_id}')
 def workspace(device_id: str):
-    return record_workspace(device_id)
+    from workspace_demo import complete_workspace
+    payload = record_workspace(device_id)
+    return payload if device_id == DEMO_DEVICE else complete_workspace(payload)
